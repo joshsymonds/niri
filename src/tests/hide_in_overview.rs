@@ -18,6 +18,11 @@ window-rule {
     match title="^hidden$"
     hide-in-overview true
 }
+
+window-rule {
+    match app-id="^mirror-"
+    render-above-fullscreen true
+}
 "#;
 
 fn set_up() -> (Fixture, ClientId) {
@@ -198,4 +203,50 @@ fn egl_closing_hidden_window_is_not_rendered_in_overview() {
         closed.iter().any(|id| !after.contains(id)),
         "the visible window's close animation should render"
     );
+}
+
+#[test]
+fn egl_render_above_fullscreen_window_is_not_rendered_in_overview() {
+    let (mut f, id) = set_up();
+    create_window(&mut f, id, "mirror-glass", "glass");
+    let surface = create_window(&mut f, id, "editor", "code");
+
+    // Fullscreen the tiled window. It keeps focus, so only render-above-fullscreen floating
+    // windows are drawn on top of it.
+    let window = f.client(id).window(&surface);
+    window.set_fullscreen(None);
+    window.commit();
+    f.double_roundtrip(id);
+    let window = f.client(id).window(&surface);
+    window.set_size(1920, 1080);
+    window.ack_last_and_commit();
+    f.double_roundtrip(id);
+    f.niri_complete_animations();
+
+    let ws = f.niri().layout.active_workspace().unwrap();
+    assert!(!ws.is_floating_visible());
+
+    let code = surface_id(&mut f, "code");
+    let glass = surface_id(&mut f, "glass");
+
+    // Outside the overview, the floating window renders above the fullscreen one.
+    let ids = render(&mut f);
+    assert!(ids.contains(&code));
+    assert!(ids.contains(&glass));
+
+    // In the overview, it is hidden like any other hide-in-overview window.
+    toggle_overview(&mut f);
+    let ids = render(&mut f);
+    assert!(ids.contains(&code));
+    assert!(!ids.contains(&glass));
+
+    f.niri_complete_animations();
+    let ids = render(&mut f);
+    assert!(ids.contains(&code));
+    assert!(!ids.contains(&glass));
+
+    toggle_overview(&mut f);
+    f.niri_complete_animations();
+    let ids = render(&mut f);
+    assert!(ids.contains(&glass));
 }

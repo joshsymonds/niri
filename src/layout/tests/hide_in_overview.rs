@@ -187,3 +187,35 @@ fn hide_in_overview_false_is_unaffected() {
     check_ops_on_layout(&mut layout, [Op::ToggleOverview, Op::CompleteAnimations]);
     assert_hit(&layout, &[1, 2]);
 }
+
+#[test]
+fn render_above_fullscreen_window_cannot_be_hit_in_overview() {
+    // Window 2 floats above fullscreen window 1, which has focus, so window 2 is hit-tested through
+    // the render-above-fullscreen path rather than the regular floating one.
+    let mut above = params(2, true, true);
+    above.rules.as_mut().unwrap().render_above_fullscreen = Some(true);
+
+    let mut layout = check_ops([
+        Op::AddOutput(1),
+        Op::AddWindow { params: above },
+        Op::AddWindow {
+            params: params(1, false, false),
+        },
+        Op::FullscreenWindow(1),
+        Op::Communicate(1),
+        Op::FocusWindow(1),
+        Op::CompleteAnimations,
+    ]);
+    let ws = layout.active_workspace().unwrap();
+    assert!(!ws.is_floating_visible());
+    assert_hit(&layout, &[1, 2]);
+
+    check_ops_on_layout(&mut layout, [Op::ToggleOverview]);
+    assert_hit(&layout, &[1]);
+
+    check_ops_on_layout(&mut layout, [Op::CompleteAnimations]);
+    assert_hit(&layout, &[1]);
+
+    check_ops_on_layout(&mut layout, [Op::ToggleOverview, Op::CompleteAnimations]);
+    assert_hit(&layout, &[1, 2]);
+}
