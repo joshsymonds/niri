@@ -1128,12 +1128,13 @@ impl<W: LayoutElement> FloatingSpace<W> {
         &self,
         mut ctx: RenderCtx<R>,
         xray_pos: XrayPos,
-        view_rect: Rectangle<f64, Logical>,
         focus_ring: bool,
+        in_overview: bool,
         (layer, pass): (RenderLayer, FloatingRenderPass),
         push: &mut dyn FnMut(FloatingSpaceRenderElement<R>),
     ) {
         let scale = Scale::from(self.scale);
+        let view_rect = Rectangle::from_size(self.view_size);
 
         // Draw the closing windows on top of the other windows.
         //
@@ -1144,6 +1145,10 @@ impl<W: LayoutElement> FloatingSpace<W> {
         // animations predate the render-above-fullscreen rule.
         if layer.is_normal() && pass == FloatingRenderPass::BelowFullscreen {
             for closing in self.closing_windows.iter().rev() {
+                if in_overview && closing.is_hidden_in_overview() {
+                    continue;
+                }
+
                 let elem = closing.render(ctx.as_gles(), view_rect, scale);
                 push(elem.into());
             }
@@ -1162,6 +1167,12 @@ impl<W: LayoutElement> FloatingSpace<W> {
                 FloatingRenderPass::AboveFullscreen => above,
             };
             if !include {
+                continue;
+            }
+
+            // Applies to both passes, so a render-above-fullscreen tile is hidden in the
+            // overview too.
+            if in_overview && tile.is_hidden_in_overview() {
                 continue;
             }
 

@@ -595,6 +595,11 @@ impl<W: LayoutElement> Tile<W> {
                 .is_some_and(|alpha| !alpha.anim.is_done())
     }
 
+    /// Whether this tile is hidden while the overview is open (`hide-in-overview` window rule).
+    pub fn is_hidden_in_overview(&self) -> bool {
+        self.window.rules().hide_in_overview == Some(true)
+    }
+
     pub fn is_moving_between_workspaces(&self) -> bool {
         self.move_y_animation
             .as_ref()
@@ -1777,6 +1782,7 @@ impl<W: LayoutElement> Tile<W> {
             contents_with_blocked_out_bg,
             blocked_out_contents,
             block_out_from: self.window.rules().block_out_from,
+            hide_in_overview: self.is_hidden_in_overview(),
             size: self.animated_tile_size(),
             texture: Default::default(),
             texture_with_blocked_out_bg: Default::default(),

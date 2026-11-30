@@ -125,6 +125,11 @@ pub struct ResolvedWindowRules {
 
     /// Whether to render this window above fullscreen windows in the floating layer.
     pub render_above_fullscreen: Option<bool>,
+    /// Whether to hide this window while the overview is open.
+    pub hide_in_overview: Option<bool>,
+
+    /// Whether to leave this window out of the recent windows switcher.
+    pub hide_in_recent_windows: Option<bool>,
 
     /// Whether to enable VRR on this window's primary output if it is on-demand.
     pub variable_refresh_rate: Option<VrrRule>,
@@ -330,6 +335,12 @@ impl ResolvedWindowRules {
                 }
                 if let Some(x) = rule.render_above_fullscreen {
                     resolved.render_above_fullscreen = Some(x);
+                }
+                if let Some(x) = rule.hide_in_overview {
+                    resolved.hide_in_overview = Some(x);
+                }
+                if let Some(x) = rule.hide_in_recent_windows {
+                    resolved.hide_in_recent_windows = Some(x);
                 }
                 if let Some(x) = rule.variable_refresh_rate {
                     resolved.variable_refresh_rate = Some(x);

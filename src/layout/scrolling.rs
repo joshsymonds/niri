@@ -2989,6 +2989,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         mut ctx: RenderCtx<R>,
         xray_pos: XrayPos,
         focus_ring: bool,
+        in_overview: bool,
         layer: RenderLayer,
         push: &mut dyn FnMut(ScrollingSpaceRenderElement<R>),
     ) {
@@ -2998,6 +2999,10 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         if layer.is_normal() {
             let view_rect = Rectangle::new(Point::from((self.view_pos(), 0.)), self.view_size);
             for closing in self.closing_windows.iter().rev() {
+                if in_overview && closing.is_hidden_in_overview() {
+                    continue;
+                }
+
                 let elem = closing.render(ctx.as_gles(), view_rect, scale);
                 push(elem.into());
             }
@@ -3035,6 +3040,10 @@ impl<W: LayoutElement> ScrollingSpace<W> {
                 let focus_ring = focus_ring && first;
                 first = false;
 
+                if in_overview && tile.is_hidden_in_overview() {
+                    continue;
+                }
+
                 // In the scrolling layout, we currently use visible only for hidden tabs in the
                 // tabbed mode. We want to animate their opacity when going in and out of tabbed
                 // mode, so we don't want to apply "visible" immediately. However, "visible" is
@@ -3053,7 +3062,14 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         }
     }
 
-    pub fn window_under(&self, pos: Point<f64, Logical>) -> Option<(&W, HitType)> {
+    /// Returns the window under `pos` and the hit type.
+    ///
+    /// With `in_overview`, windows hidden in the overview are skipped.
+    pub fn window_under(
+        &self,
+        pos: Point<f64, Logical>,
+        in_overview: bool,
+    ) -> Option<(&W, HitType)> {
         // This matches self.tiles_with_render_positions().
         let scale = self.scale;
         for (col, col_pos) in self.columns_with_render_positions() {
@@ -3067,15 +3083,22 @@ impl<W: LayoutElement> ScrollingSpace<W> {
                     scale,
                     pos - col_pos,
                 ) {
-                    let hit = HitType::Activate {
-                        is_tab_indicator: true,
-                    };
-                    return Some((col.tiles[idx].window(), hit));
+                    let tile = &col.tiles[idx];
+                    if !(in_overview && tile.is_hidden_in_overview()) {
+                        let hit = HitType::Activate {
+                            is_tab_indicator: true,
+                        };
+                        return Some((tile.window(), hit));
+                    }
                 }
             }
 
             for (tile, tile_off, visible) in col.tiles_in_render_order() {
                 if !visible {
+                    continue;
+                }
+
+                if in_overview && tile.is_hidden_in_overview() {
                     continue;
                 }
 

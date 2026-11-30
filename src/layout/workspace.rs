@@ -1683,14 +1683,19 @@ impl<W: LayoutElement> Workspace<W> {
         ctx: RenderCtx<R>,
         xray_pos: XrayPos,
         focus_ring: bool,
+        in_overview: bool,
         layer: RenderLayer,
         push: &mut dyn FnMut(WorkspaceRenderElement<R>),
     ) {
         let scrolling_focus_ring = focus_ring && !self.floating_is_active();
-        self.scrolling
-            .render(ctx, xray_pos, scrolling_focus_ring, layer, &mut |elem| {
-                push(elem.into())
-            });
+        self.scrolling.render(
+            ctx,
+            xray_pos,
+            scrolling_focus_ring,
+            in_overview,
+            layer,
+            &mut |elem| push(elem.into()),
+        );
     }
 
     pub fn render_floating<R: NiriRenderer>(
@@ -1698,8 +1703,8 @@ impl<W: LayoutElement> Workspace<W> {
         ctx: RenderCtx<R>,
         xray_pos: XrayPos,
         focus_ring: bool,
-        layer: RenderLayer,
-        pass: FloatingRenderPass,
+        in_overview: bool,
+        (layer, pass): (RenderLayer, FloatingRenderPass),
         push: &mut dyn FnMut(WorkspaceRenderElement<R>),
     ) {
         // The AboveFullscreen pass MUST render even when fullscreen is
@@ -1719,13 +1724,12 @@ impl<W: LayoutElement> Workspace<W> {
             return;
         }
 
-        let view_rect = Rectangle::from_size(self.view_size);
         let floating_focus_ring = focus_ring && self.floating_is_active();
         self.floating.render(
             ctx,
             xray_pos,
-            view_rect,
             floating_focus_ring,
+            in_overview,
             (layer, pass),
             &mut |elem| push(elem.into()),
         );
@@ -1826,13 +1830,22 @@ impl<W: LayoutElement> Workspace<W> {
         self.scrolling.start_open_animation(id) || self.floating.start_open_animation(id)
     }
 
-    pub fn window_under(&self, pos: Point<f64, Logical>) -> Option<(&W, HitType)> {
+    /// Returns the window under `pos` and the hit type.
+    ///
+    /// With `in_overview`, windows hidden in the overview are skipped, matching what
+    /// `render_floating()` and `render_scrolling()` draw there.
+    pub fn window_under(
+        &self,
+        pos: Point<f64, Logical>,
+        in_overview: bool,
+    ) -> Option<(&W, HitType)> {
         // Hit-test floating tiles in a way that matches what's actually
         // rendered. When the floating layer is generally hidden
         // (fullscreen focused), tiles with `render-above-fullscreen` set
         // still render via the AboveFullscreen pass — so they must still
         // receive pointer input. Otherwise users see a visible toolbar
         // but clicks fall through to the fullscreen surface behind it.
+        // Neither kind of tile is hit while hidden in the overview.
         let test_all_floating = self.is_floating_visible();
         if let Some(rv) = self
             .floating
@@ -1840,12 +1853,13 @@ impl<W: LayoutElement> Workspace<W> {
             .filter(|(tile, _)| {
                 test_all_floating || tile.window().rules().render_above_fullscreen == Some(true)
             })
+            .filter(|(tile, _)| !(in_overview && tile.is_hidden_in_overview()))
             .find_map(|(tile, tile_pos)| HitType::hit_tile(tile, tile_pos, pos))
         {
             return Some(rv);
         }
 
-        self.scrolling.window_under(pos)
+        self.scrolling.window_under(pos, in_overview)
     }
 
     pub fn resize_edges_under(&self, pos: Point<f64, Logical>) -> Option<ResizeEdge> {

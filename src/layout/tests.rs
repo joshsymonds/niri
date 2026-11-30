@@ -15,6 +15,7 @@ use super::*;
 
 mod animations;
 mod fullscreen;
+mod hide_in_overview;
 
 impl<W: LayoutElement> Default for Layout<W> {
     fn default() -> Self {
@@ -119,6 +120,7 @@ impl TestWindow {
                         contents_with_blocked_out_bg: None,
                         blocked_out_contents: Vec::new(),
                         block_out_from: None,
+                        hide_in_overview: false,
                         size: self.0.bbox.get().size.to_f64(),
                         texture: OnceCell::new(),
                         texture_with_blocked_out_bg: Default::default(),

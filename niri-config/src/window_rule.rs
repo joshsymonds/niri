@@ -87,6 +87,10 @@ pub struct WindowRule {
     #[knuffel(child, unwrap(argument))]
     pub render_above_fullscreen: Option<bool>,
     #[knuffel(child, unwrap(argument))]
+    pub hide_in_overview: Option<bool>,
+    #[knuffel(child, unwrap(argument))]
+    pub hide_in_recent_windows: Option<bool>,
+    #[knuffel(child, unwrap(argument))]
     pub variable_refresh_rate: Option<VrrRule>,
     #[knuffel(child, unwrap(argument, str))]
     pub default_column_display: Option<ColumnDisplay>,

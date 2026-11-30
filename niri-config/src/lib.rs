@@ -915,6 +915,8 @@ mod tests {
                 default-floating-position x=100 y=-200 relative-to="bottom-left"
                 on-xdg-activate "ignore"
                 variable-refresh-rate "fullscreen-only"
+                hide-in-overview true
+                hide-in-recent-windows true
 
                 focus-ring {
                     off
@@ -1913,6 +1915,12 @@ mod tests {
                     block_focus_cursor_warp: None,
                     block_pointer_constraints: None,
                     render_above_fullscreen: None,
+                    hide_in_overview: Some(
+                        true,
+                    ),
+                    hide_in_recent_windows: Some(
+                        true,
+                    ),
                     variable_refresh_rate: Some(
                         FullscreenOnly,
                     ),

@@ -133,3 +133,214 @@ proptest! {
         check_ops(&mut mru, &ops);
     }
 }
+
+mod hide_in_recent_windows {
+    use std::collections::BTreeSet;
+
+    use wayland_client::protocol::wl_surface::WlSurface;
+
+    use super::*;
+    use crate::tests::client::ClientId;
+    use crate::tests::fixture::Fixture;
+
+    const CONFIG: &str = r#"
+window-rule {
+    match app-id="^mirror-"
+    hide-in-recent-windows true
+}
+
+window-rule {
+    match title="^panel$"
+    hide-in-recent-windows true
+}
+"#;
+
+    fn set_up() -> (Fixture, ClientId) {
+        let config = Config::parse_mem(CONFIG).unwrap();
+        let mut f = Fixture::with_config(config);
+        f.add_output(1, (1920, 1080));
+        let id = f.add_client();
+        (f, id)
+    }
+
+    fn create_window(f: &mut Fixture, id: ClientId, app_id: &str, title: &str) -> WlSurface {
+        let window = f.client(id).create_window();
+        let surface = window.surface.clone();
+        window.set_app_id(app_id);
+        window.set_title(title);
+        window.commit();
+        f.roundtrip(id);
+
+        let window = f.client(id).window(&surface);
+        window.attach_new_buffer();
+        window.ack_last_and_commit();
+        f.roundtrip(id);
+
+        surface
+    }
+
+    fn title_of(mapped: &Mapped) -> String {
+        with_toplevel_role(mapped.toplevel(), |role| role.title.clone()).unwrap()
+    }
+
+    fn id_of(f: &mut Fixture, title: &str) -> MappedId {
+        f.niri()
+            .layout
+            .windows()
+            .map(|(_, mapped)| mapped)
+            .find(|mapped| title_of(mapped) == title)
+            .unwrap()
+            .id()
+    }
+
+    /// Gives the windows focus timestamps in the order of `titles`, oldest first.
+    fn set_focus_order(f: &mut Fixture, titles: &[&str]) {
+        for (secs, title) in (1..).zip(titles) {
+            let mapped = f
+                .niri()
+                .layout
+                .workspaces_mut()
+                .flat_map(|ws| ws.windows_mut())
+                .find(|mapped| title_of(mapped) == *title)
+                .unwrap();
+            mapped.set_focus_timestamp(Duration::from_secs(secs));
+        }
+    }
+
+    fn titles(f: &mut Fixture, wmru: &WindowMru) -> Vec<String> {
+        let niri = f.niri();
+        wmru.thumbnails()
+            .map(|t| {
+                let (_, mapped) = niri.layout.windows().find(|(_, m)| m.id() == t.id).unwrap();
+                title_of(mapped)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn hidden_windows_are_left_out() {
+        let (mut f, id) = set_up();
+        create_window(&mut f, id, "browser", "web");
+        create_window(&mut f, id, "mirror-glass", "glass");
+        create_window(&mut f, id, "editor", "code");
+        // Hidden by title even though its app id has a visible window.
+        create_window(&mut f, id, "editor", "panel");
+        set_focus_order(&mut f, &["web", "glass", "code", "panel"]);
+
+        let wmru = WindowMru::new(f.niri());
+        wmru.verify_invariants();
+        assert_eq!(titles(&mut f, &wmru), ["code", "web"]);
+        assert_eq!(wmru.current_id, Some(id_of(&mut f, "code")));
+    }
+
+    #[test]
+    fn hidden_windows_are_left_out_of_app_id_cycling() {
+        let (mut f, id) = set_up();
+        create_window(&mut f, id, "editor", "code");
+        create_window(&mut f, id, "editor", "panel");
+        create_window(&mut f, id, "mirror-glass", "glass");
+        create_window(&mut f, id, "mirror-glass", "glass 2");
+        create_window(&mut f, id, "browser", "web");
+        // The hidden windows are the most recently focused ones.
+        set_focus_order(&mut f, &["web", "code", "glass 2", "panel", "glass"]);
+
+        // Filtering by the app id of the current window picks the most recent visible window.
+        let mut wmru = WindowMru::new(f.niri());
+        assert_eq!(wmru.set_filter(MruFilter::AppId), Some(None));
+        wmru.verify_invariants();
+        assert_eq!(wmru.app_id_filter.as_deref(), Some("editor"));
+        assert_eq!(titles(&mut f, &wmru), ["code"]);
+
+        // Cycling within the app id never lands on a hidden window.
+        for _ in 0..3 {
+            wmru.forward();
+            assert_eq!(wmru.current_id, Some(id_of(&mut f, "code")));
+        }
+    }
+
+    #[test]
+    fn rule_is_reevaluated_when_title_changes() {
+        let (mut f, id) = set_up();
+        create_window(&mut f, id, "browser", "web");
+        let surface = create_window(&mut f, id, "editor", "code");
+        set_focus_order(&mut f, &["web", "code"]);
+
+        let wmru = WindowMru::new(f.niri());
+        let all: BTreeSet<_> = titles(&mut f, &wmru).into_iter().collect();
+        assert_eq!(all, BTreeSet::from(["code".to_owned(), "web".to_owned()]));
+
+        let window = f.client(id).window(&surface);
+        window.set_title("panel");
+        window.commit();
+        f.double_roundtrip(id);
+
+        let wmru = WindowMru::new(f.niri());
+        assert_eq!(titles(&mut f, &wmru), ["web"]);
+    }
+
+    #[test]
+    fn switching_from_hidden_focused_window_selects_most_recent_window() {
+        let (mut f, id) = set_up();
+        create_window(&mut f, id, "browser", "web");
+        create_window(&mut f, id, "editor", "code");
+        create_window(&mut f, id, "mirror-glass", "glass");
+        set_focus_order(&mut f, &["web", "code", "glass"]);
+
+        // The hidden window has focus, so it isn't the first entry in the switcher. Opening the
+        // switcher must select the most recent window rather than skip past it.
+        let glass = f
+            .niri()
+            .layout
+            .windows()
+            .find(|(_, m)| title_of(m) == "glass")
+            .map(|(_, m)| m.window.clone())
+            .unwrap();
+        f.niri().layout.activate_window(&glass);
+        assert_eq!(
+            f.niri().layout.focus().map(|m| m.id()),
+            Some(id_of(&mut f, "glass"))
+        );
+
+        f.niri_state().do_action(
+            Action::MruAdvance {
+                direction: MruDirection::Forward,
+                scope: None,
+                filter: None,
+            },
+            false,
+        );
+
+        let current = f.niri().window_mru_ui.current_window_id();
+        assert_eq!(current, Some(id_of(&mut f, "code")));
+    }
+
+    #[test]
+    fn switching_from_visible_focused_window_selects_next_window() {
+        let (mut f, id) = set_up();
+        create_window(&mut f, id, "browser", "web");
+        create_window(&mut f, id, "mirror-glass", "glass");
+        create_window(&mut f, id, "editor", "code");
+        set_focus_order(&mut f, &["web", "glass", "code"]);
+
+        let code = f
+            .niri()
+            .layout
+            .windows()
+            .find(|(_, m)| title_of(m) == "code")
+            .map(|(_, m)| m.window.clone())
+            .unwrap();
+        f.niri().layout.activate_window(&code);
+
+        f.niri_state().do_action(
+            Action::MruAdvance {
+                direction: MruDirection::Forward,
+                scope: None,
+                filter: None,
+            },
+            false,
+        );
+
+        let current = f.niri().window_mru_ui.current_window_id();
+        assert_eq!(current, Some(id_of(&mut f, "web")));
+    }
+}

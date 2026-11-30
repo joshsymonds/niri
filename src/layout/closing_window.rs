@@ -41,6 +41,9 @@ pub struct ClosingWindow {
     /// Where the window should be blocked out from.
     block_out_from: Option<BlockOutFrom>,
 
+    /// Whether the window should be hidden while the overview is open.
+    hide_in_overview: bool,
+
     /// Size of the window geometry.
     geo_size: Size<f64, Logical>,
 
@@ -147,6 +150,7 @@ impl ClosingWindow {
             buffer_with_blocked_out_bg,
             blocked_out_buffer,
             block_out_from: snapshot.block_out_from,
+            hide_in_overview: snapshot.hide_in_overview,
             geo_size,
             pos,
             buffer_offset,
@@ -155,6 +159,10 @@ impl ClosingWindow {
             anim_state: AnimationState::new(blocker, anim),
             random_seed: fastrand::f32(),
         })
+    }
+
+    pub fn is_hidden_in_overview(&self) -> bool {
+        self.hide_in_overview
     }
 
     pub fn advance_animations(&mut self) {

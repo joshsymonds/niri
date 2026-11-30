@@ -461,6 +461,7 @@ impl Mapped {
             contents_with_blocked_out_bg: None,
             blocked_out_contents,
             block_out_from: self.rules().block_out_from,
+            hide_in_overview: self.rules().hide_in_overview == Some(true),
             size,
             texture: Default::default(),
             texture_with_blocked_out_bg: Default::default(),
