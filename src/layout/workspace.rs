@@ -381,11 +381,13 @@ impl<W: LayoutElement> Workspace<W> {
     pub fn update_render_elements(
         &mut self,
         is_active: bool,
+        in_overview: bool,
         layer: RenderLayer,
         focus_flash: Option<(niri_config::Color, f32)>,
     ) {
         self.scrolling.update_render_elements(
             is_active && !self.floating_is_active.get(),
+            in_overview,
             layer,
             focus_flash,
         );

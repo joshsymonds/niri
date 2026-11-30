@@ -1269,15 +1269,22 @@ impl<W: LayoutElement> Monitor<W> {
             .filter(|_| focus_flash_alpha > 0.0)
             .map(|cfg| (cfg.flash_color, focus_flash_alpha));
 
+        let in_overview = self.overview_progress.is_some();
+
         for ws in &mut self.workspaces {
-            ws.update_render_elements(is_active, RenderLayer::MovingBetweenWorkspaces, focus_flash);
+            ws.update_render_elements(
+                is_active,
+                in_overview,
+                RenderLayer::MovingBetweenWorkspaces,
+                focus_flash,
+            );
         }
 
         // Broadcast to every workspace: during a workspace-switch animation both source
         // and destination are visible, and the destination's tile must already be
         // flashing when it scrolls in. Per-tile `is_active` gates the lerp downstream.
         for (ws, geo) in self.workspaces_with_render_geo_mut(true) {
-            ws.update_render_elements(is_active, RenderLayer::Normal, focus_flash);
+            ws.update_render_elements(is_active, in_overview, RenderLayer::Normal, focus_flash);
 
             if Some(ws.id()) == insert_hint_ws_id {
                 insert_hint_ws_geo = Some(geo);

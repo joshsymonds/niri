@@ -219,3 +219,44 @@ fn render_above_fullscreen_window_cannot_be_hit_in_overview() {
     check_ops_on_layout(&mut layout, [Op::ToggleOverview, Op::CompleteAnimations]);
     assert_hit(&layout, &[1, 2]);
 }
+
+#[test]
+fn tab_indicator_leaves_out_hidden_window_in_overview() {
+    let mut layout = check_ops([
+        Op::AddOutput(1),
+        Op::AddWindow {
+            params: params(1, false, true),
+        },
+        Op::AddWindow {
+            params: params(2, false, false),
+        },
+        Op::AddWindow {
+            params: params(3, false, false),
+        },
+        Op::ConsumeOrExpelWindowLeft { id: None },
+        Op::FocusColumnFirst,
+        Op::ConsumeOrExpelWindowRight { id: None },
+        Op::ToggleColumnTabbedDisplay,
+        Op::CompleteAnimations,
+    ]);
+
+    let tab_count = |layout: &mut Layout<TestWindow>| {
+        layout.update_render_elements(None);
+        let ws = layout.active_workspace().unwrap();
+        let mut cols = ws.scrolling().columns();
+        let col = cols.next().unwrap();
+        assert!(cols.next().is_none());
+        col.rendered_tab_count()
+    };
+
+    // Outside the overview every window has a tab.
+    assert_eq!(tab_count(&mut layout), 3);
+
+    // In the overview the hidden window has none, and neither its tab nor its tile can be hit.
+    check_ops_on_layout(&mut layout, [Op::ToggleOverview, Op::CompleteAnimations]);
+    assert_eq!(tab_count(&mut layout), 2);
+    assert_hit(&layout, &[2, 3]);
+
+    check_ops_on_layout(&mut layout, [Op::ToggleOverview, Op::CompleteAnimations]);
+    assert_eq!(tab_count(&mut layout), 3);
+}

@@ -269,6 +269,12 @@ impl TabIndicator {
         }
     }
 
+    /// Number of tabs set up by the last `update_render_elements()`.
+    #[cfg(test)]
+    pub fn rendered_tab_count(&self) -> usize {
+        self.shaders.len()
+    }
+
     pub fn hit(
         &self,
         area: Rectangle<f64, Logical>,

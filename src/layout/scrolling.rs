@@ -433,6 +433,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
     pub fn update_render_elements(
         &mut self,
         is_active: bool,
+        in_overview: bool,
         layer: RenderLayer,
         focus_flash: Option<(niri_config::Color, f32)>,
     ) {
@@ -449,7 +450,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             let col_off = Point::from((col_x, 0.));
             let col_pos = view_pos - col_off - col.render_offset();
             let view_rect = Rectangle::new(col_pos, view_size);
-            col.update_render_elements(is_active, view_rect, focus_flash);
+            col.update_render_elements(is_active, view_rect, in_overview, focus_flash);
         }
     }
 
@@ -3077,14 +3078,15 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             if col.display_mode == ColumnDisplay::Tabbed && col.sizing_mode().is_normal() {
                 let col_pos = col_pos.to_physical_precise_round(scale).to_logical(scale);
 
-                if let Some(idx) = col.tab_indicator.hit(
-                    col.tab_indicator_area(),
-                    col.tiles.len(),
-                    scale,
-                    pos - col_pos,
-                ) {
-                    let tile = &col.tiles[idx];
-                    if !(in_overview && tile.is_hidden_in_overview()) {
+                let tab_count = col.tab_count(in_overview);
+                if tab_count > 0 {
+                    if let Some(idx) = col.tab_indicator.hit(
+                        col.tab_indicator_area(),
+                        tab_count,
+                        scale,
+                        pos - col_pos,
+                    ) {
+                        let tile = col.tiles_with_tabs(in_overview).nth(idx).unwrap();
                         let hit = HitType::Activate {
                             is_tab_indicator: true,
                         };
@@ -4244,10 +4246,14 @@ impl<W: LayoutElement> Column<W> {
                 .any(|tile| tile.is_moving_between_workspaces())
     }
 
+    /// Updates render elements.
+    ///
+    /// With `in_overview`, the tab indicator leaves out windows hidden in the overview.
     pub fn update_render_elements(
         &mut self,
         is_active: bool,
         view_rect: Rectangle<f64, Logical>,
+        in_overview: bool,
         focus_flash: Option<(niri_config::Color, f32)>,
     ) {
         let active_idx = self.active_tile_idx;
@@ -4261,8 +4267,10 @@ impl<W: LayoutElement> Column<W> {
 
         let config = self.tab_indicator.config();
         let offsets = self.tile_offsets_iter(self.data.iter().copied());
+        let tab_count = self.tab_count(in_overview);
         let tabs = zip(&self.tiles, offsets)
             .enumerate()
+            .filter(|(_, (tile, _))| !(in_overview && tile.is_hidden_in_overview()))
             .map(|(tile_idx, (tile, tile_off))| {
                 let is_active = tile_idx == active_idx;
                 let is_urgent = tile.window().is_urgent();
@@ -4274,17 +4282,45 @@ impl<W: LayoutElement> Column<W> {
         // you don't want that to happen in fullscreen. Also, laying things out correctly when the
         // tab indicator is within the column and the column goes fullscreen, would require too
         // many changes to the code for too little benefit (it's mostly invisible anyway).
-        let enabled = self.display_mode == ColumnDisplay::Tabbed && self.sizing_mode().is_normal();
+        let enabled = self.display_mode == ColumnDisplay::Tabbed
+            && self.sizing_mode().is_normal()
+            && tab_count > 0;
 
         self.tab_indicator.update_render_elements(
             enabled,
             self.tab_indicator_area(),
             view_rect,
-            self.tiles.len(),
+            tab_count,
             tabs,
             is_active,
             self.scale,
         );
+    }
+
+    /// Number of tabs in the tab indicator.
+    ///
+    /// With `in_overview`, windows hidden in the overview don't get a tab.
+    fn tab_count(&self, in_overview: bool) -> usize {
+        if in_overview {
+            self.tiles
+                .iter()
+                .filter(|tile| !tile.is_hidden_in_overview())
+                .count()
+        } else {
+            self.tiles.len()
+        }
+    }
+
+    #[cfg(test)]
+    pub fn rendered_tab_count(&self) -> usize {
+        self.tab_indicator.rendered_tab_count()
+    }
+
+    /// Tiles that have a tab in the tab indicator, in tab order.
+    fn tiles_with_tabs(&self, in_overview: bool) -> impl Iterator<Item = &Tile<W>> {
+        self.tiles
+            .iter()
+            .filter(move |tile| !(in_overview && tile.is_hidden_in_overview()))
     }
 
     pub fn is_pending_fullscreen(&self) -> bool {
