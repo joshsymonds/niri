@@ -54,6 +54,8 @@ window-rule {
     opacity 0.5
     block-out-from "screencast"
     // block-out-from "screen-capture"
+    hide-in-overview true
+    hide-in-recent-windows true
     variable-refresh-rate true
     default-column-display "tabbed"
     default-floating-position x=100 y=200 relative-to="bottom-left"
@@ -595,6 +597,48 @@ window-rule {
 >
 > This is because window title (and app ID) are not double-buffered in the Wayland protocol, so they are not tied to specific window contents.
 > There's no robust way for Firefox to synchronize visibly showing a different tab and changing the window title.
+
+#### `hide-in-overview`
+
+<sup>Since: next release</sup>
+
+Hide the window while the [overview](./Overview.md) is open.
+
+The window is not drawn in the overview, and you can't hover, click, or drag it there, or pick it with `niri msg pick-window`.
+Clicks go to whatever is underneath it.
+The window is hidden for the entire time the overview is open, including its open and close animations, and shows up as usual once the overview closes.
+
+This is useful for floating utility windows, like panels and widgets, that you don't want cluttering the overview.
+
+The window stays in the layout otherwise: it keeps its place, and it still shows up in `niri msg windows` and in taskbars.
+Keyboard navigation in the overview can still focus it.
+
+```kdl
+// Keep a floating widget out of the overview.
+window-rule {
+    match app-id="^my-widget$"
+
+    hide-in-overview true
+}
+```
+
+#### `hide-in-recent-windows`
+
+<sup>Since: next release</sup>
+
+Leave the window out of the [recent windows switcher](./Configuration:-Recent-Windows.md) (<kbd>Alt</kbd><kbd>Tab</kbd>), including when cycling through the windows of a single application.
+
+The switcher picks up rule changes the next time it opens.
+The window still shows up in `niri msg windows` and in taskbars, and `focus-window-previous` can still focus it.
+
+```kdl
+// Keep a floating widget out of Alt-Tab.
+window-rule {
+    match app-id="^my-widget$"
+
+    hide-in-recent-windows true
+}
+```
 
 #### `on-xdg-activate`
 

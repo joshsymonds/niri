@@ -1573,12 +1573,12 @@ impl<W: LayoutElement> Monitor<W> {
         if self.overview_progress.is_some() {
             let zoom = self.overview_zoom();
             let pos_within_workspace = (pos_within_output - geo.loc).downscale(zoom);
-            let (win, hit) = ws.window_under(pos_within_workspace)?;
+            let (win, hit) = ws.window_under(pos_within_workspace, true)?;
             // During the overview animation, we cannot do input hits because we cannot really
             // represent scaled windows properly.
             Some((win, hit.to_activate()))
         } else {
-            let (win, hit) = ws.window_under(pos_within_output - geo.loc)?;
+            let (win, hit) = ws.window_under(pos_within_output - geo.loc, false)?;
             Some((win, hit.offset_win_pos(geo.loc)))
         }
     }
@@ -1694,6 +1694,10 @@ impl<W: LayoutElement> Monitor<W> {
 
         let zoom = self.overview_zoom();
 
+        // Windows with the hide-in-overview rule are hidden for the whole time the overview is
+        // open, including its open and close animations.
+        let in_overview = self.overview_progress.is_some();
+
         let insert_hint_render_loc = self
             .insert_hint_render_loc
             .filter(|_| !self.options.layout.insert_hint.off);
@@ -1771,6 +1775,7 @@ impl<W: LayoutElement> Monitor<W> {
                             ctx.r(),
                             xray_pos,
                             focus_ring,
+                            in_overview,
                             RenderLayer::MovingBetweenWorkspaces,
                             push!(),
                         );
@@ -1780,6 +1785,7 @@ impl<W: LayoutElement> Monitor<W> {
                             ctx.r(),
                             xray_pos,
                             focus_ring,
+                            in_overview,
                             RenderLayer::Normal,
                             push!(),
                         );
@@ -1799,6 +1805,7 @@ impl<W: LayoutElement> Monitor<W> {
                             ctx.r(),
                             xray_pos,
                             focus_ring,
+                            in_overview,
                             RenderLayer::MovingBetweenWorkspaces,
                             push!(),
                         );
@@ -1808,6 +1815,7 @@ impl<W: LayoutElement> Monitor<W> {
                             ctx.r(),
                             xray_pos,
                             focus_ring,
+                            in_overview,
                             RenderLayer::Normal,
                             push!(),
                         );

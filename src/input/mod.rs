@@ -2431,10 +2431,13 @@ impl State {
                             );
 
                             // Only select the *next* window if some window (which should be the
-                            // first one) is already focused. If nothing is focused, keep the first
-                            // window (which is logically the "previously selected" one).
+                            // first one) is already focused. If nothing is focused, or the focused
+                            // window is hidden from recent windows (so it isn't in the list), keep
+                            // the first window (which is logically the "previously selected" one).
                             let keep_first = direction == MruDirection::Forward
-                                && self.niri.layout.focus().is_none();
+                                && self.niri.layout.focus().is_none_or(|mapped| {
+                                    mapped.rules().hide_in_recent_windows == Some(true)
+                                });
                             if !keep_first {
                                 self.niri.window_mru_ui.advance(direction, None);
                             }

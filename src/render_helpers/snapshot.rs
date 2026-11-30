@@ -31,6 +31,9 @@ pub struct RenderSnapshot<C, B> {
     /// Where the contents were blocked out from at the time of the snapshot.
     pub block_out_from: Option<BlockOutFrom>,
 
+    /// Whether the contents were hidden in the overview at the time of the snapshot.
+    pub hide_in_overview: bool,
+
     /// Visual size of the element at the point of the snapshot.
     pub size: Size<f64, Logical>,
 

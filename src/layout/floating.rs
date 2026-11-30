@@ -1069,18 +1069,23 @@ impl<W: LayoutElement> FloatingSpace<W> {
         &self,
         mut ctx: RenderCtx<R>,
         xray_pos: XrayPos,
-        view_rect: Rectangle<f64, Logical>,
         focus_ring: bool,
+        in_overview: bool,
         layer: RenderLayer,
         push: &mut dyn FnMut(FloatingSpaceRenderElement<R>),
     ) {
         let scale = Scale::from(self.scale);
+        let view_rect = Rectangle::from_size(self.view_size);
 
         // Draw the closing windows on top of the other windows.
         //
         // FIXME: I guess this should rather preserve the stacking order when the window is closed.
         if layer.is_normal() {
             for closing in self.closing_windows.iter().rev() {
+                if in_overview && closing.is_hidden_in_overview() {
+                    continue;
+                }
+
                 let elem = closing.render(ctx.as_gles(), view_rect, scale);
                 push(elem.into());
             }
@@ -1090,6 +1095,10 @@ impl<W: LayoutElement> FloatingSpace<W> {
         for (tile, tile_pos) in self.tiles_with_render_positions() {
             // Skip tiles belonging to a different render layer.
             if layer.is_normal() == tile.is_moving_between_workspaces() {
+                continue;
+            }
+
+            if in_overview && tile.is_hidden_in_overview() {
                 continue;
             }
 

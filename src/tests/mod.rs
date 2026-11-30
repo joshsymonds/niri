@@ -1,7 +1,7 @@
 use fixture::Fixture;
 
-mod client;
-mod fixture;
+pub(crate) mod client;
+pub(crate) mod fixture;
 mod server;
 mod test_input_backend;
 
@@ -9,6 +9,7 @@ mod animations;
 mod binds;
 mod floating;
 mod fullscreen;
+mod hide_in_overview;
 mod layer_shell;
 mod remove_output;
 mod transactions;

@@ -2366,6 +2366,10 @@ impl<W: LayoutElement> Layout<W> {
         if let Some(InteractiveMoveState::Moving(move_)) = &self.interactive_move {
             if move_.output == *output {
                 if self.overview_progress.is_some() {
+                    if move_.tile.is_hidden_in_overview() {
+                        return None;
+                    }
+
                     let zoom = self.overview_zoom();
                     let tile_pos = move_.tile_render_location(zoom);
                     let pos_within_tile = (pos_within_output - tile_pos).downscale(zoom);
@@ -4863,6 +4867,10 @@ impl<W: LayoutElement> Layout<W> {
         };
 
         if &move_.output != output {
+            return;
+        }
+
+        if self.overview_progress.is_some() && move_.tile.is_hidden_in_overview() {
             return;
         }
 
