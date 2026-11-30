@@ -164,17 +164,30 @@ fn egl_rule_is_reevaluated_when_title_changes() {
     assert!(render(&mut f).contains(&notes));
 }
 
-#[test]
-fn egl_closing_hidden_window_is_not_rendered_in_overview() {
+/// Closes a hidden window while the overview is open, then a visible one.
+fn check_closing_hidden_window(app_id: &str, title: &str, floating: bool) {
     let (mut f, id) = set_up();
-    let glass = create_window(&mut f, id, "mirror-glass", "glass");
+    let hidden = create_window(&mut f, id, app_id, title);
     let notes = create_window(&mut f, id, "editor", "notes");
+    let is_floating = |f: &mut Fixture, title: &str| {
+        f.niri()
+            .layout
+            .windows()
+            .find(|(_, m)| {
+                with_toplevel_role(m.toplevel(), |role| role.title.clone()).as_deref()
+                    == Some(title)
+            })
+            .unwrap()
+            .1
+            .is_floating()
+    };
+    assert_eq!(is_floating(&mut f, title), floating);
     toggle_overview(&mut f);
     f.niri_complete_animations();
     let before = render(&mut f);
 
     // Close the hidden window. The clock is frozen, so its close animation stays on screen.
-    let window = f.client(id).window(&glass);
+    let window = f.client(id).window(&hidden);
     window.attach_null();
     window.commit();
     f.double_roundtrip(id);
@@ -198,4 +211,14 @@ fn egl_closing_hidden_window_is_not_rendered_in_overview() {
         closed.iter().any(|id| !after.contains(id)),
         "the visible window's close animation should render"
     );
+}
+
+#[test]
+fn egl_closing_hidden_floating_window_is_not_rendered_in_overview() {
+    check_closing_hidden_window("mirror-glass", "glass", true);
+}
+
+#[test]
+fn egl_closing_hidden_tiled_window_is_not_rendered_in_overview() {
+    check_closing_hidden_window("editor", "hidden", false);
 }

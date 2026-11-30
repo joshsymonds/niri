@@ -237,24 +237,35 @@ window-rule {
     fn hidden_windows_are_left_out_of_app_id_cycling() {
         let (mut f, id) = set_up();
         create_window(&mut f, id, "editor", "code");
+        create_window(&mut f, id, "editor", "code 2");
         create_window(&mut f, id, "editor", "panel");
         create_window(&mut f, id, "mirror-glass", "glass");
         create_window(&mut f, id, "mirror-glass", "glass 2");
         create_window(&mut f, id, "browser", "web");
         // The hidden windows are the most recently focused ones.
-        set_focus_order(&mut f, &["web", "code", "glass 2", "panel", "glass"]);
+        set_focus_order(
+            &mut f,
+            &["web", "code 2", "code", "glass 2", "panel", "glass"],
+        );
 
         // Filtering by the app id of the current window picks the most recent visible window.
         let mut wmru = WindowMru::new(f.niri());
         assert_eq!(wmru.set_filter(MruFilter::AppId), Some(None));
         wmru.verify_invariants();
         assert_eq!(wmru.app_id_filter.as_deref(), Some("editor"));
-        assert_eq!(titles(&mut f, &wmru), ["code"]);
+        assert_eq!(titles(&mut f, &wmru), ["code", "code 2"]);
 
-        // Cycling within the app id never lands on a hidden window.
-        for _ in 0..3 {
+        // Cycling within the app id alternates between the visible windows and never lands on the
+        // hidden one.
+        let code = id_of(&mut f, "code");
+        let code_2 = id_of(&mut f, "code 2");
+        for expected in [code_2, code, code_2, code] {
             wmru.forward();
-            assert_eq!(wmru.current_id, Some(id_of(&mut f, "code")));
+            assert_eq!(wmru.current_id, Some(expected));
+        }
+        for expected in [code_2, code] {
+            wmru.backward();
+            assert_eq!(wmru.current_id, Some(expected));
         }
     }
 
